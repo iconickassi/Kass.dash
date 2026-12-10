@@ -43,7 +43,7 @@ Edit `.env.local` with your local development settings:
 # Authentication
 JWT_SECRET=dev-jwt-secret-key-for-local-testing-only
 REFRESH_SECRET=dev-refresh-secret-key-for-local-testing-only
-ADMIN_PASSWORD=admin123
+ADMIN_PASSWORD=[REMOVED — ROTATE IF EVER USED]
 
 # Database
 DATABASE_URL=./data/agent-system.db
@@ -74,7 +74,7 @@ The application will be available at:
 2. Click "Access Portal" on the landing page
 3. Login with default credentials:
    - **Username**: `admin`
-   - **Password**: `admin123`
+   - **Password**: `[REMOVED — ROTATE IF EVER USED]`
 
 ## 🏗️ Building for Production
 
@@ -119,11 +119,11 @@ The production build will run on http://localhost:3000
 In your Vercel project dashboard, go to **Settings > Environment Variables** and add:
 
 ```
-JWT_SECRET=f2b8dc958681730785777e2950010097ba8fcde3f94e4192d14435384bfc39a09e2965780d99a81318ea046298d0aec48fc35dd54003d5340c5cb8314dc4fe3c
+JWT_SECRET=[REMOVED — ROTATE IF EVER USED]
 
-REFRESH_SECRET=02b33227656c9755c5e16555815ade14b5c80034138cc0a944d1c5274e3c0f753d7ae787a3cdaa0a5006bd40e3cbebe0d5d28177a9f85b56dc25c128965f5bd1
+REFRESH_SECRET=[REMOVED — ROTATE IF EVER USED]
 
-ADMIN_PASSWORD=SecureKassandra2024!
+ADMIN_PASSWORD=[REMOVED — ROTATE IF EVER USED]
 
 NODE_ENV=production
 

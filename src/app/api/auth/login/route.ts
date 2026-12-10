@@ -4,10 +4,14 @@ import { authManager } from '@/lib/auth/AuthManager';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { username, password } = body;
+    const { username, password } = body || {};
 
-    // Validation
-    if (!username || !password) {
+    if (
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      !username.trim() ||
+      !password
+    ) {
       return NextResponse.json(
         { error: 'Username and password are required' },
         { status: 400 }
@@ -41,7 +45,6 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({
       success: true,
       user: result.user,
-      token: result.token,
       message: result.message
     });
 

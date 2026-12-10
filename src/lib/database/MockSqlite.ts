@@ -178,11 +178,11 @@ export class MockDatabase {
         if (whereClause.includes('id = ?')) {
           return row.id === args[0];
         }
-        if (whereClause.includes('token = ?')) {
-          return row.token === args[0];
-        }
         if (whereClause.includes('refresh_token = ?')) {
           return row.refresh_token === args[0];
+        }
+        if (whereClause.includes('token = ?')) {
+          return row.token === args[0];
         }
         if (whereClause.includes('assigned_agent = ?')) {
           return row.assigned_agent === args[0];

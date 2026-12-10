@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { withAuth, AuthenticatedRequest } from '@/middleware/auth';
+import { withAdminAuth, AuthenticatedRequest } from '@/middleware/auth';
 import { validateSafePublicUrl } from '@/lib/ops/ssrfGuard';
 import {
   openAIService,
@@ -12,7 +12,7 @@ function extractTagContent(html: string, regex: RegExp): string {
   return m?.[1]?.replace(/\s+/g, ' ').trim() || '';
 }
 
-export const POST = withAuth(async (req: AuthenticatedRequest) => {
+export const POST = withAdminAuth(async (req: AuthenticatedRequest) => {
   try {
     const body = await req.json();
     const rawUrl = String(body?.url || '').trim();

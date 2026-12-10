@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { withAuth, AuthenticatedRequest } from '@/middleware/auth';
+import { withAdminAuth, AuthenticatedRequest } from '@/middleware/auth';
 import {
   readWorkspaceState,
   writeWorkspaceState,
   getDefaultSettings,
 } from '@/lib/storage/WorkspaceStore';
 
-export const GET = withAuth(async (_request: AuthenticatedRequest) => {
+export const GET = withAdminAuth(async (_request: AuthenticatedRequest) => {
   try {
     const state = readWorkspaceState();
     return NextResponse.json({
@@ -25,7 +25,7 @@ export const GET = withAuth(async (_request: AuthenticatedRequest) => {
   }
 });
 
-export const PUT = withAuth(async (request: AuthenticatedRequest) => {
+export const PUT = withAdminAuth(async (request: AuthenticatedRequest) => {
   try {
     const body = await request.json();
     if (!body || typeof body !== 'object') {

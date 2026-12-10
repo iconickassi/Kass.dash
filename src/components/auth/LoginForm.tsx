@@ -10,15 +10,15 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, Sparkles, User, Lock } from 'lucide-react';
 
 interface LoginFormProps {
-  onLoginSuccess?: (user: any, token: string) => void;
+  onLoginSuccess?: (user: any) => void;
   onLoginError?: (error: string) => void;
 }
 
 export function LoginForm({ onLoginSuccess, onLoginError }: LoginFormProps) {
   const router = useRouter();
   const [formData, setFormData] = useState({
-    username: 'admin',
-    password: 'admin123'
+    username: '',
+    password: ''
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,12 +56,9 @@ export function LoginForm({ onLoginSuccess, onLoginError }: LoginFormProps) {
 
       const data = await response.json();
 
-      if (response.ok && data.success && data.token) {
-        localStorage.setItem('auth_token', data.token);
-
-        // Call success callback
+      if (response.ok && data.success && data.user) {
         if (onLoginSuccess) {
-          onLoginSuccess(data.user, data.token);
+          onLoginSuccess(data.user);
         } else {
           router.push('/dashboard');
         }
@@ -146,22 +143,9 @@ export function LoginForm({ onLoginSuccess, onLoginError }: LoginFormProps) {
               </div>
             </div>
 
-            <div className="text-sm text-slate-300 bg-[#0d111d]/90 p-3 rounded-xl border border-pink-500/20 flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-pink-200 text-xs mb-0.5">Executive Access</p>
-                <p className="text-xs text-slate-400">Username: <code className="bg-pink-500/15 text-pink-200 px-1.5 py-0.5 rounded font-mono">admin</code></p>
-                <p className="text-xs text-slate-400 mt-0.5">Password: <code className="bg-sky-500/15 text-sky-200 px-1.5 py-0.5 rounded font-mono">admin123</code></p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs h-8 rounded-xl border-pink-500/30 bg-[#111626] hover:bg-pink-500/20 text-pink-100"
-                onClick={() => setFormData({ username: 'admin', password: 'admin123' })}
-              >
-                Auto-fill
-              </Button>
-            </div>
+            <p className="rounded-xl border border-pink-500/20 bg-[#0d111d]/90 p-3 text-xs leading-relaxed text-slate-400">
+              Sign in with the account credentials configured for this deployment.
+            </p>
           </CardContent>
 
           <CardFooter>

@@ -33,9 +33,6 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
     let isMounted = true;
 
     const handleAuthFailure = () => {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('auth_token');
-      }
       if (isMounted) {
         setUser(null);
         setIsAuthenticated(false);
@@ -52,10 +49,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
 
         if (response.ok) {
           const data = await response.json();
-          if (data.success && data.user && data.token) {
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('auth_token', data.token);
-            }
+          if (data.success && data.user) {
             if (isMounted) {
               setUser(data.user);
               setIsAuthenticated(true);
@@ -75,14 +69,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
       setIsLoading(true);
 
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
-
         const response = await fetch('/api/auth/me', {
-          headers,
           credentials: 'include'
         });
 
@@ -107,13 +94,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
     if (isProtectedRoute) {
       checkAuth();
     } else {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
       fetch('/api/auth/me', {
-        headers,
         credentials: 'include'
       })
         .then(res => (res.ok ? res.json() : null))
@@ -143,22 +124,13 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
 
   const handleLogout = async () => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
       await fetch('/api/auth/logout', {
         method: 'POST',
-        headers,
         credentials: 'include'
       });
     } catch {
       // Ignore logout network error
     } finally {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('auth_token');
-      }
       setUser(null);
       setIsAuthenticated(false);
       router.push('/login');

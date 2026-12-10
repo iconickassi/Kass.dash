@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { withAuth, AuthenticatedRequest } from '@/middleware/auth';
+import { withAdminAuth, AuthenticatedRequest } from '@/middleware/auth';
 import { readWorkspaceState } from '@/lib/storage/WorkspaceStore';
 import { buildZipBuffer } from '@/lib/utils/zipBuilder';
 
@@ -29,7 +29,7 @@ Notes: ${Array.isArray(data.notes) ? data.notes.length : 0}
   return zipBuffer;
 }
 
-export const GET = withAuth(async (_req: AuthenticatedRequest) => {
+export const GET = withAdminAuth(async (_req: AuthenticatedRequest) => {
   try {
     const zipBuffer = buildExportArchive();
     const filename = `kommandra-backup-${new Date().toISOString().slice(0, 10)}.zip`;
@@ -50,7 +50,7 @@ export const GET = withAuth(async (_req: AuthenticatedRequest) => {
   }
 });
 
-export const POST = withAuth(async (req: AuthenticatedRequest) => {
+export const POST = withAdminAuth(async (req: AuthenticatedRequest) => {
   try {
     const body = await req.json().catch(() => ({}));
     const zipBuffer = buildExportArchive(body);

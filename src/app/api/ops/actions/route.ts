@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { withAuth, AuthenticatedRequest } from '@/middleware/auth';
+import { withAdminAuth, AuthenticatedRequest } from '@/middleware/auth';
 import {
   createLiveStripePaymentLink,
   openAIService,
@@ -10,7 +10,7 @@ import { readWorkspaceState } from '@/lib/storage/WorkspaceStore';
 
 const execFileAsync = promisify(execFile);
 
-export const POST = withAuth(async (req: AuthenticatedRequest) => {
+export const POST = withAdminAuth(async (req: AuthenticatedRequest) => {
   try {
     const body = await req.json();
     const action = String(body?.action || '').trim();

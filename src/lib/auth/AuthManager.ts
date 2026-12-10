@@ -1,7 +1,7 @@
 import MockDatabase from '../database/MockSqlite';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -44,11 +44,18 @@ interface AuthResult {
 }
 
 function resolveOrCreateAuthSecrets(): { jwtSecret: string; refreshSecret: string } {
-  if (process.env.JWT_SECRET && process.env.REFRESH_SECRET) {
-    return {
-      jwtSecret: process.env.JWT_SECRET.trim(),
-      refreshSecret: process.env.REFRESH_SECRET.trim(),
-    };
+  const jwtSecret = process.env.JWT_SECRET?.trim();
+  const refreshSecret = process.env.REFRESH_SECRET?.trim();
+
+  if (process.env.NODE_ENV === 'production') {
+    if (!jwtSecret || !refreshSecret || jwtSecret.length < 32 || refreshSecret.length < 32) {
+      throw new Error('JWT_SECRET and REFRESH_SECRET must each contain at least 32 characters in production.');
+    }
+    return { jwtSecret, refreshSecret };
+  }
+
+  if (jwtSecret && refreshSecret) {
+    return { jwtSecret, refreshSecret };
   }
 
   const dataDir = path.resolve(process.cwd(), 'data');
@@ -145,8 +152,11 @@ export class AuthManager {
 
   private createDefaultAdminUser(): void {
     try {
-      const configuredPassword = process.env.ADMIN_PASSWORD?.trim() || 'admin123';
-      const passwordHash = bcrypt.hashSync(configuredPassword, 10);
+      const configuredPassword = process.env.ADMIN_PASSWORD;
+      if (!configuredPassword || configuredPassword.length < 16) {
+        return;
+      }
+      const passwordHash = bcrypt.hashSync(configuredPassword, 12);
 
       // Check if admin user already exists
       const existingAdmin = this.getUserByUsername('admin');
@@ -187,7 +197,7 @@ export class AuthManager {
   public async login(credentials: LoginCredentials, ipAddress?: string, userAgent?: string): Promise<AuthResult> {
     try {
       const cleanUsername = (credentials.username || '').trim();
-      const cleanPassword = (credentials.password || '').trim();
+      const cleanPassword = credentials.password || '';
 
       if (!cleanUsername || !cleanPassword) {
         return {
@@ -239,11 +249,11 @@ export class AuthManager {
 
       // Create auth session
       const session: AuthSession = {
-        id: `session-${Date.now()}`,
+        id: randomUUID(),
         userId: user.id,
         token,
         refreshToken,
-        expiresAt: new Date(Date.now() + this.tokenExpiryTime),
+        expiresAt: new Date(Date.now() + this.refreshExpiryTime),
         isActive: true,
         ipAddress,
         userAgent,
@@ -301,25 +311,13 @@ export class AuthManager {
         return null;
       }
 
-      // Get user from database or fallback to token identity for admin
-      let user = this.getUserById(decoded.userId);
-      if (!user && decoded.username) {
-        user = this.getUserByUsername(decoded.username);
+      if (decoded.iss !== 'ai-agent-team' || decoded.sub !== decoded.userId) {
+        return null;
       }
 
-      if (!user && decoded.username === 'admin') {
-        user = {
-          id: decoded.userId || 'user-admin-default',
-          username: 'admin',
-          email: 'admin@localhost',
-          passwordHash: '',
-          role: 'admin',
-          isActive: true,
-          createdAt: new Date()
-        };
-      }
-
-      if (!user || !user.isActive) {
+      const user = this.getUserById(decoded.userId);
+      const session = this.getActiveSession(token);
+      if (!user || !user.isActive || !session || session.userId !== user.id || session.expiresAt <= new Date()) {
         return null;
       }
 
@@ -336,16 +334,18 @@ export class AuthManager {
       // Verify refresh token
       const decoded = jwt.verify(refreshToken, this.refreshSecret) as any;
 
-      // Get session if present in current worker; reject only if explicitly deactivated
       const session = this.getSessionByRefreshToken(refreshToken);
-      if (session && !session.isActive) {
-        return {
-          success: false,
-          message: 'Refresh token has been revoked'
-        };
+      if (
+        decoded.iss !== 'ai-agent-team' ||
+        decoded.sub !== decoded.userId ||
+        !session ||
+        !session.isActive ||
+        session.userId !== decoded.userId ||
+        session.expiresAt <= new Date()
+      ) {
+        return { success: false, message: 'Refresh token has been revoked or expired' };
       }
 
-      // Get user
       const user = this.getUserById(decoded.userId);
       if (!user || !user.isActive) {
         return {
@@ -357,20 +357,7 @@ export class AuthManager {
       // Generate new tokens
       const tokens = this.generateTokens(user);
 
-      // Update existing session or recreate active session record
-      if (session) {
-        this.updateSessionTokens(session.id, tokens.token, tokens.refreshToken);
-      } else {
-        this.saveAuthSession({
-          id: `session-${Date.now()}`,
-          userId: user.id,
-          token: tokens.token,
-          refreshToken: tokens.refreshToken,
-          expiresAt: new Date(Date.now() + this.tokenExpiryTime),
-          isActive: true,
-          createdAt: new Date()
-        });
-      }
+      this.updateSessionTokens(session.id, tokens.token, tokens.refreshToken);
 
       const { passwordHash, ...safeUser } = user;
 
@@ -506,21 +493,7 @@ export class AuthManager {
     const stmt = this.db.prepare('SELECT * FROM users WHERE username = ?');
     const row = stmt.get(cleanUsername) as any;
 
-    if (!row) {
-      if (cleanUsername === 'admin') {
-        const configuredPassword = process.env.ADMIN_PASSWORD?.trim() || 'admin123';
-        return {
-          id: 'user-admin-default',
-          username: 'admin',
-          email: 'admin@localhost',
-          passwordHash: bcrypt.hashSync(configuredPassword, 10),
-          role: 'admin',
-          isActive: true,
-          createdAt: new Date()
-        };
-      }
-      return null;
-    }
+    if (!row) return null;
 
     return {
       id: row.id,
@@ -536,10 +509,6 @@ export class AuthManager {
 
   private getUserByEmail(email: string): User | null {
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (cleanEmail === 'admin@localhost' || cleanEmail === 'theaucklandassistant@gmail.com') {
-      return this.getUserByUsername('admin');
-    }
-
     const stmt = this.db.prepare('SELECT * FROM users WHERE email = ?');
     const row = stmt.get(cleanEmail) as any;
 
@@ -558,18 +527,6 @@ export class AuthManager {
   }
 
   private getUserById(userId: string): User | null {
-    if (userId === 'user-admin-default' || userId === 'admin') {
-      return {
-        id: 'user-admin-default',
-        username: 'admin',
-        email: 'admin@localhost',
-        passwordHash: '',
-        role: 'admin',
-        isActive: true,
-        createdAt: new Date()
-      };
-    }
-
     const stmt = this.db.prepare('SELECT * FROM users WHERE id = ?');
     const row = stmt.get(userId) as any;
 
@@ -661,7 +618,7 @@ export class AuthManager {
     stmt.run(
       newToken,
       newRefreshToken,
-      new Date(Date.now() + this.tokenExpiryTime).toISOString(),
+      new Date(Date.now() + this.refreshExpiryTime).toISOString(),
       sessionId
     );
   }

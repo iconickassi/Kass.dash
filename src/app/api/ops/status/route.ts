@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { withAuth, AuthenticatedRequest } from '@/middleware/auth';
+import { withAdminAuth, AuthenticatedRequest } from '@/middleware/auth';
 import {
   openAIService,
   isGeminiConfigured,
@@ -9,7 +9,7 @@ import {
   OPENAI_MODEL,
 } from '@/lib/services/OpenAIService';
 
-export const GET = withAuth(async (req: AuthenticatedRequest) => {
+export const GET = withAdminAuth(async (req: AuthenticatedRequest) => {
   try {
     const { searchParams } = new URL(req.url);
     const testPing = searchParams.get('test') === 'true';
